@@ -1,0 +1,71 @@
+// 指定使用 Protocol Buffers 的语法版本
+// proto3 是当前主流版本，相比 proto2 更简洁，移除了 required/optional 关键字
+syntax = "proto3";
+
+// 定义包名（命名空间）
+// 作用：防止不同 .proto 文件之间定义的消息类型发生名字冲突
+// 在 C++ 中会生成 namespace fixbug { ... }
+package fixbug;
+
+// 编译选项：生成 C++ 通用的 RPC 服务代码
+// 当设置为 true 时，编译器会生成 service 对应的抽象基类和 Stub 类
+// 这样就可以基于 Protobuf 实现自定义的 RPC 框架
+option cc_generic_services = true;
+
+// ========== 公共消息定义 ==========
+// 定义通用的结果码结构
+// 用于所有 RPC 方法的返回值中，统一错误处理格式
+message ResultCode
+{
+    int32 errcode = 1;      // 错误码：0 表示成功，非 0 表示失败的具体错误类型
+    bytes errmsg = 2;       // 错误描述信息（使用 bytes 可以支持中文等非 ASCII 字符）
+}
+
+// ========== 登录模块消息定义 ==========
+// 登录请求消息
+message LoginRequest
+{
+    bytes name = 1;         // 用户名（bytes 类型，支持中文字符）
+    bytes pwd = 2;          // 用户密码（实际项目中建议加密传输）
+}
+
+// 登录响应消息
+message LoginResponse
+{
+    ResultCode result = 1;  // 复用 ResultCode 结构，包含错误码和错误信息
+    bool sucess = 2;        // 登录是否成功（注意：拼写是 sucess，通常应该是 success）
+}
+
+// ========== 注册模块消息定义 ==========
+// 注册请求消息
+message RegisterRequest
+{
+    uint32 id = 1;          // 用户唯一标识ID（无符号32位整数）
+    bytes name = 2;         // 用户名（支持中文）
+    bytes pwd = 3;          // 用户密码
+}
+
+// 注册响应消息
+message RegisterResponse
+{
+    ResultCode result = 1;  // 结果码，包含错误信息
+    bool sucess = 2;        // 注册是否成功
+}
+
+// ========== RPC 服务定义 ==========
+// 定义用户服务的 RPC 接口
+// service 关键字定义一组 RPC 方法，会被编译成 C++ 的抽象基类
+// 服务端需要继承这个基类并实现具体业务逻辑
+// 客户端通过生成的 Stub 类来调用远程服务
+service UserServiceRpc
+{
+    // 定义登录 RPC 方法
+    // rpc 关键字表示这是一个远程过程调用
+    // 参数：LoginRequest（客户端发送的请求）
+    // 返回：LoginResponse（服务端返回的响应）
+    rpc Login(LoginRequest) returns(LoginResponse);
+    
+    // 定义注册 RPC 方法
+    // 客户端发送 RegisterRequest，服务端返回 RegisterResponse
+    rpc Register(RegisterRequest) returns(RegisterResponse);
+}
